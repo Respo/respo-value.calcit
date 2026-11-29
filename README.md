@@ -5,6 +5,10 @@ Respo Value component in Calcit-js
 
 Demo http://repo.respo-mvc.org/value.calcit/ .
 
+### 0.7.16 候选 / Calcit 0.51.0
+
+配对正式 Calcit / `@calcit/procs` 0.51.0、Respo 0.20.2 和 JS-FFI 0.2.27；升级需重新安装依赖并生成 JS。查看任意异构值和 Map key 的反射入口保持，折叠行为不变。
+
 ### 0.7.15 / Calcit 0.47.0
 
 配对 Calcit / `@calcit/procs` 0.47.0 与正式 Respo 0.20.1（JS-FFI 0.2.26），将 `comp-value` 的运行时类型分发迁移为 `data-view` 模式匹配，将 `either` 与 `reload!` 边界检查迁移为 `nil->option` 与 `js-nullish->option`，保持异构输入、键与折叠行为不变。
