@@ -248,7 +248,7 @@
               _ $ div $ {} (:style widget/style-unknown)
                 :inner-text $ str-spaced |unknown $ to-lispy-string x
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic StateValue) T Number (-> respo.schema/Element) (:generics StateValue T) (:features :state)
+          :schema $ quote $ Fn (Map Dynamic StateValue) T Number (-> respo.schema/Element) (:generics StateValue T) (:features :state) (:open :reflect)
         'comp-vector $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-vector (states x level)
             let
