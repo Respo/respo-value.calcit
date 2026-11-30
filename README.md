@@ -5,7 +5,11 @@ Respo Value component in Calcit-js
 
 Demo http://repo.respo-mvc.org/value.calcit/ .
 
-### 0.7.17 候选 / Calcit 0.52.0
+### 0.7.18 候选 / Calcit 0.53.0
+
+配对正式 Calcit / `@calcit/procs` 0.53.0、Respo 0.20.5 和 JS-FFI 0.2.31；升级需重新安装依赖并生成 JS。查看任意异构值和 Map key 的反射入口保持，折叠行为不变。正式 tag 发布前为候选。
+
+### 0.7.17 / Calcit 0.52.0
 
 配对正式 Calcit / `@calcit/procs` 0.52.0、Respo 0.20.3 和 JS-FFI 0.2.29；升级需重新安装依赖并生成 JS。查看任意异构值和 Map key 的反射入口保持，折叠行为不变。
 
