@@ -57,17 +57,17 @@ test('typed demo entries render every original label without changing their orde
 });
 
 test('all collection expanders dispatch a single states Enum in both directions', () => {
-  const set = clt._SHA__$M_(1, 2);
+  const set = new Set([1, 2]);
   for (const [component, value] of [[comp_list, list(1, 2)], [comp_vector, list(1, 2)], [comp_set, set], [comp_map, map(t.example, 1)]]) {
     for (const folded of [false, true]) {
       const input = map(t.cursor, list('sample'), t.data, map(t['folded?'], folded));
       const element = with_memo_frame(() => component(input, value, 1));
-      const events = clt.option_$o_unwrap(clt.get(element, t.event));
+      const events = element.event;
       const click = clt.option_$o_unwrap(clt.get(events, t.click));
       let captured;
       click(null, (...args) => { assert.equal(args.length, 1); captured = args[0]; });
-      assert.equal(clt._$n_enum_$o_nth(captured, 0), t.states);
-      const data = clt._$n_enum_$o_nth(captured, 2);
+      assert.equal(captured.tag, 'states');
+      const data = captured.fields[1];
       assert.equal(read_folded(data, folded), !folded);
     }
   }
@@ -84,26 +84,26 @@ test('heterogeneous fields keep raw cursor keys, folding and DOM identity across
     false, map(t.data, map(t['folded?'], true)),
     listKey, map(t.data, map(t['folded?'], false)));
   const elementOf = pair => {
-    const node = clt.option_$o_unwrap(pair.get(tags.node));
-    assert.equal(node.tag.value, 'element');
-    return node.extra[0];
+    const node = clt.option_$o_unwrap(pair.node);
+    assert.equal(node.tag, 'element');
+    return node.fields[0];
   };
   const inspect = visibleKeys => with_memo_frame(() => {
     const data = map(...visibleKeys.flatMap(key => [key, list(42)]));
     const tree = render_fields(inputStates, data, 2);
     assert.doesNotThrow(() => make_string(tree));
-    return clt.listToArray(tree.get(tags.children)).map(pair => {
+    return clt.listToArray(tree.children).map(pair => {
       const row = elementOf(pair);
-      const valuePair = clt.listToArray(row.get(tags.children)).find(child => child.get(tags.key) === 2);
+      const valuePair = clt.listToArray(row.children).find(child => child.key === 2);
       const valueNode = elementOf(valuePair);
-      const click = clt.option_$o_unwrap(clt.get(valueNode.get(t.event), t.click));
+      const click = clt.option_$o_unwrap(clt.get(valueNode.event, t.click));
       let operation;
       click(null, (...args) => { assert.equal(args.length, 1); operation = args[0]; });
-      const cursor = clt.listToArray(clt._$n_enum_$o_nth(operation, 1));
+      const cursor = clt.listToArray(operation.fields[0]);
       assert.equal(cursor[0], 'sample');
       assert.equal(cursor.length, 2);
-      return {rawKey: cursor[1], domKey: pair.get(tags.key),
-        toggledFolded: read_folded(clt._$n_enum_$o_nth(operation, 2), false)};
+      return {rawKey: cursor[1], domKey: pair.key,
+        toggledFolded: read_folded(operation.fields[1], false)};
     });
   });
   const initial = inspect(keys);
