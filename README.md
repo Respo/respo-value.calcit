@@ -5,6 +5,10 @@ Respo Value component in Calcit-js
 
 Demo http://repo.respo-mvc.org/value.calcit/ .
 
+### 0.7.23 / Calcit 0.62.0-alpha.6
+
+配对 Calcit / `@calcit/procs` 0.62.0-alpha.6、Respo 0.20.13 和 JS-FFI 0.2.44；修复 `respo-value.comp.value/toggle-props` 硬编码 `respo-value.schema/Op` 导致下游应用自定义 `:dispatch-op` 类型槽时报错的问题。`comp-value` 及集合渲染辅助函数新增第四个参数 `make-states-op`（`StatesOpBuilder`），返回下游应用的 `*dispatch-op` 值。
+
 ### 0.7.22 / Calcit 0.62.0-alpha.5
 
 配对 Calcit / `@calcit/procs` 0.62.0-alpha.5、Respo 0.20.13 和 JS-FFI 0.2.44；升级需同步依赖并重新生成 JS。异构值、Map key 和折叠行为保持。
@@ -106,10 +110,10 @@ dynamic-method / deprecated 为零。实际数字树的静态和回归证据见 
 
 ```cirru.no-check
 respo.memo/with-memo-frame $ fn ()
-  make-string $ respo-value.comp.value/comp-value (>> states :value) v 0
+  make-string $ respo-value.comp.value/comp-value (>> states :value) v 0 make-states-op
 ```
 
-最后一个参数是默认展开层数。公开 `comp-value` 返回 `respo.schema/Element`；Demo 根组件 `comp-container` 返回 `respo.schema/Component`。展示任意异构值的入口仍开放，不伪造 Map/Struct 强转。cursor 必须通过实际 List 检查，folded 状态通过 Bool 检查；缺失或非法 cursor 仍拒绝，false、nil payload 与混合 cursor key 的既有行为保持。Demo `updater` 的 op 写成 `respo-value.schema/Op`，不在 Op 里的操作在编译期报错，不再走运行时的未知操作回退；非列表 cursor 在构造 `Op::states` 时就被拒绝。
+第四个参数 `make-states-op` 接收 `(cursor next-state)` 并返回当前应用绑定到 `:dispatch-op` 类型槽的操作值；第三个参数是默认展开层数。公开 `comp-value` 返回 `respo.schema/Element`；Demo 根组件 `comp-container` 返回 `respo.schema/Component`。展示任意异构值的入口仍开放，不伪造 Map/Struct 强转。cursor 必须通过实际 List 检查，folded 状态通过 Bool 检查；缺失或非法 cursor 仍拒绝，false、nil payload 与混合 cursor key 的既有行为保持。Demo `updater` 的 op 写成 `respo-value.schema/Op`，不在 Op 里的操作在编译期报错，不再走运行时的未知操作回退；非列表 cursor 在构造 `Op::states` 时就被拒绝。
 
 List/Vector/Set/Map 展开折叠仍派发单个 Enum；dispatch 在进入 updater 前检查真实 Enum。Demo 使用名义 DemoEntry 保留 String 标题与异构值的关系，纯 updater 的测试不装载浏览器 HUD。三个 watcher 的 add/remove key 保持一致；原热更新和页面报错行为保持。
 

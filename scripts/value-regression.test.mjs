@@ -3,6 +3,7 @@ import test from 'node:test';
 import * as clt from '../js-out/calcit.core.mjs';
 import { comp_value, comp_list, comp_vector, comp_set, comp_map, render_fields, read_cursor, read_folded, read_state_data } from '../js-out/respo-value.comp.value.mjs';
 import { comp_container, read_states } from '../js-out/respo-value.comp.container.mjs';
+import { make_states_op } from '../js-out/respo-value.schema.mjs';
 import { make_string } from '../js-out/respo.render.html.mjs';
 import { with_memo_frame, component_cache_size, reset_component_caches_$x_ } from '../js-out/respo.memo.mjs';
 
@@ -39,7 +40,7 @@ test('state payload permits missing or null data, but rejects non-map data', () 
 
 test('primitive and nested collection values render through the public API', () => {
   for (const [value, expected] of [[null, /nil/], [123, /123/], ['sample', /sample/], [false, /false/], [list(1, list(2, 3)), /\[\]/], [map(t.example, list(1, 2)), /example/]]) {
-    assert.match(with_memo_frame(() => make_string(comp_value(states, value, 2))), expected);
+    assert.match(with_memo_frame(() => make_string(comp_value(states, value, 2, make_states_op))), expected);
   }
 });
 
@@ -61,7 +62,7 @@ test('all collection expanders dispatch a single states Enum in both directions'
   for (const [component, value] of [[comp_list, list(1, 2)], [comp_vector, list(1, 2)], [comp_set, set], [comp_map, map(t.example, 1)]]) {
     for (const folded of [false, true]) {
       const input = map(t.cursor, list('sample'), t.data, map(t['folded?'], folded));
-      const element = with_memo_frame(() => component(input, value, 1));
+      const element = with_memo_frame(() => component(input, value, 1, make_states_op));
       const events = element.event;
       const click = clt.option_$o_unwrap(clt.get(events, t.click));
       let captured;
@@ -90,7 +91,7 @@ test('heterogeneous fields keep raw cursor keys, folding and DOM identity across
   };
   const inspect = visibleKeys => with_memo_frame(() => {
     const data = map(...visibleKeys.flatMap(key => [key, list(42)]));
-    const tree = render_fields(inputStates, data, 2);
+    const tree = render_fields(inputStates, data, 2, make_states_op);
     assert.doesNotThrow(() => make_string(tree));
     return clt.listToArray(tree.children).map(pair => {
       const row = elementOf(pair);
@@ -124,4 +125,16 @@ test('heterogeneous fields keep raw cursor keys, folding and DOM identity across
   assert.equal(component_cache_size(), 0);
   assert.throws(() => inspect([null]), /expected-non-nil-data-key/);
   reset_component_caches_$x_();
+});
+
+test('custom downstream states-op builder receives cursor and toggled state', () => {
+  const input = map(t.cursor, list('custom', 0), t.data, map(t['folded?'], false));
+  const customBuilder = (cursor, nextState) => ({ kind: 'downstream-states', cursor, nextState });
+  const element = with_memo_frame(() => comp_value(input, list(1, 2), 1, customBuilder));
+  const click = clt.option_$o_unwrap(clt.get(element.event, t.click));
+  let captured;
+  click(null, op => { captured = op; });
+  assert.equal(captured.kind, 'downstream-states');
+  assert.deepEqual(clt.listToArray(captured.cursor), ['custom', 0]);
+  assert.equal(read_folded(captured.nextState, false), true);
 });
