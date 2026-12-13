@@ -63,7 +63,7 @@
                 {} $ :style style-value
                 comp-value states value 1
           :examples $ []
-          :schema $ quote $ Fn (Map StateKey StateValue) String Value (-> respo.schema/Element) (:generics StateKey StateValue Value) (:features :state)
+          :schema $ quote $ Fn States String Value (-> respo.schema/Element) (:generics Value) (:features :js-ffi :state)
         'data-table $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def data-table
             [] (DemoEntry :label "|a nil:" :value None)
@@ -87,14 +87,15 @@
         'read-states $ %{} 'CodeEntry
           :doc "|Narrow the demo store's state tree while retaining the caller's map value type."
           :code $ quote $ defn read-states (store)
-            decode-map-as
-              .unwrap-or (get store :states) ({})
-              Map Dynamic Dynamic
+            match (get store :states)
+              (:some raw)
+                filter-map-kv
+                  decode-map-as raw $ Map Dynamic Dynamic
+                  fn (k v)
+                    MapEntryDecision :keep (respo.schema/state-value k) (respo.schema/state-value v)
+              (:none) ({})
           :examples $ []
-          :schema $ quote $ Fn (Map Tag V)
-            -> $ Map Dynamic Dynamic
-            :generics V
-            :features :js-ffi
+          :schema $ quote $ Fn (Map Tag V) (-> States) (:generics V) (:features :erased-cache :js-ffi) (:open :decode)
         'style-section $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def style-section
             {} (:display |flex) (:font-family |Verdana) (:padding "|8px 8px")
@@ -115,8 +116,17 @@
             respo.core :refer $ defcomp <> div span keyed-> keyed-element >>
             respo-value.style.layout :as layout
             respo-value.style.widget :as widget
+            respo.schema :refer $ States StateValue
     'respo-value.comp.value $ %{} 'FileEntry
       :defs $ {}
+        'InspectedValue $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defenum InspectedValue (:nil) (:number Number) (:string String) (:tag Tag) (:fn) (:bool Bool)
+            :set $ Set respo.schema/StateValue
+            :list $ List respo.schema/StateValue
+            :map $ Map respo.schema/StateValue respo.schema/StateValue
+            :unknown
+          :examples $ []
+          :schema $ quote EnumDef
         'comp-bool $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-bool (x)
             <> (str x)
@@ -138,22 +148,16 @@
               if
                 and folded? $ not $ empty? x
                 div
-                  {}
-                    :style $ &merge widget/structure style-folded
-                    :on-click $ fn (e d!)
-                      d! $ :: :states cursor $ .assoc state :folded? (not folded?)
+                  toggle-props (&merge widget/structure style-folded) cursor state folded?
                   <>
                     str |[]~ $ .len x
                     , widget/only-text
                 div
-                  {}
-                    :style $ &merge widget/structure layout/row
-                    :on-click $ fn (e d!)
-                      d! $ :: :states cursor $ .assoc state :folded? (not folded?)
+                  toggle-props (&merge widget/structure layout/row) cursor state folded?
                   <> (str |[]) widget/only-text
                   render-children states x level
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic StateValue) (List T) Number (-> respo.schema/Element) (:generics StateValue T) (:features :state)
+          :schema $ quote $ Fn States (List T) Number (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
         'comp-map $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-map (states x level)
             let
@@ -163,22 +167,16 @@
               if
                 and folded? $ not $ empty? x
                 div
-                  {}
-                    :style $ &merge widget/structure style-folded
-                    :on-click $ fn (e d!)
-                      d! $ :: :states cursor $ .assoc state :folded? (not folded?)
+                  toggle-props (&merge widget/structure style-folded) cursor state folded?
                   <>
                     str |{}~ $ .len x
                     , widget/only-text
                 div
-                  {}
-                    :style $ &merge widget/structure layout/row
-                    :on-click $ fn (e d!)
-                      d! $ :: :states cursor $ .assoc state :folded? (not folded?)
+                  toggle-props (&merge widget/structure layout/row) cursor state folded?
                   <> |{} widget/only-text
                   render-fields states x level
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic StateValue) (Map K V) Number (-> respo.schema/Element) (:generics StateValue K V) (:features :state)
+          :schema $ quote $ Fn States (Map K V) Number (-> respo.schema/Element) (:generics K V) (:features :js-ffi :state)
         'comp-nil $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-nil ()
             <> |nil $ &merge widget/literal $ {}
@@ -200,22 +198,16 @@
               if
                 and folded? $ not $ empty? x
                 div
-                  {}
-                    :style $ &merge widget/structure style-folded
-                    :on-click $ fn (e d!)
-                      d! $ :: :states cursor $ .assoc state :folded? (not folded?)
+                  toggle-props (&merge widget/structure style-folded) cursor state folded?
                   <>
                     str |#{}~ $ .len x
                     , widget/only-text
                 div
-                  {}
-                    :style $ &merge widget/structure layout/row
-                    :on-click $ fn (e d!)
-                      d! $ :: :states cursor $ .assoc state :folded? (not folded?)
+                  toggle-props (&merge widget/structure layout/row) cursor state folded?
                   <> (str |#{}) widget/only-text
                   render-children states (.to-list x) level
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic StateValue) (Set T) Number (-> respo.schema/Element) (:generics StateValue T) (:features :state)
+          :schema $ quote $ Fn States (Set T) Number (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
         'comp-string $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-string (x)
             span
@@ -235,20 +227,21 @@
           :schema $ quote $ Fn Tag (-> respo.schema/Element)
         'comp-value $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-value (states x level)
-            match (data-view x)
+            match (inspect-value x)
               (:nil) (comp-nil)
               (:number n) (comp-number n)
               (:string s) (comp-string s)
               (:tag t) (comp-tag t)
-              (:fn _) (comp-function)
+              (:fn) (comp-function)
               (:bool b) (comp-bool b)
               (:set s) (comp-set states s level)
               (:list xs) (comp-list states xs level)
               (:map m) (comp-map states m level)
-              _ $ div $ {} (:style widget/style-unknown)
-                :inner-text $ str-spaced |unknown $ to-lispy-string x
+              (:unknown)
+                div $ {} (:style widget/style-unknown)
+                  :inner-text $ str-spaced |unknown $ to-lispy-string x
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic StateValue) T Number (-> respo.schema/Element) (:generics StateValue T) (:features :state) (:open :reflect)
+          :schema $ quote $ Fn States T Number (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
         'comp-vector $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-vector (states x level)
             let
@@ -258,33 +251,56 @@
               if
                 and folded? $ not $ empty? x
                 div
-                  {}
-                    :style $ &merge widget/structure style-folded
-                    :on-click $ fn (e d!)
-                      d! $ :: :states cursor $ .assoc state :folded? (not folded?)
+                  toggle-props (&merge widget/structure style-folded) cursor state folded?
                   <>
                     str |[]~ $ .len x
                     , widget/only-text
                 div
-                  {}
-                    :style $ &merge widget/structure layout/row
-                    :on-click $ fn (e d!)
-                      d! $ :: :states cursor $ .assoc state :folded? (not folded?)
+                  toggle-props (&merge widget/structure layout/row) cursor state folded?
                   <> (str |[]) widget/only-text
                   render-children states x level
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic StateValue) (List T) Number (-> respo.schema/Element) (:generics StateValue T) (:features :state)
+          :schema $ quote $ Fn States (List T) Number (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+        'inspect-value $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn inspect-value (x)
+            cond
+                nil? x
+                InspectedValue :nil
+              (number? x)
+                InspectedValue :number $ unsafe-coerce x Number
+              (string? x)
+                InspectedValue :string $ unsafe-coerce x String
+              (tag? x)
+                InspectedValue :tag $ unsafe-coerce x Tag
+              (fn? x) (InspectedValue :fn)
+              (bool? x)
+                InspectedValue :bool $ unsafe-coerce x Bool
+              (set? x)
+                InspectedValue :set $ foldl (.to-list x)
+                  assert-type (#{}) (Set StateValue)
+                  fn (acc item)
+                    .include acc $ respo.schema/state-value item
+              (list? x)
+                InspectedValue :list $ map x respo.schema/state-value
+              (map? x)
+                InspectedValue :map $ filter-map-kv x $ fn (k v)
+                  MapEntryDecision :keep (respo.schema/state-value k) (respo.schema/state-value v)
+              true $ InspectedValue :unknown
+          :examples $ []
+          :schema $ quote $ Fn T (-> InspectedValue) (:generics T) (:features :erased-cache :js-ffi) (:open :reflect)
         'read-cursor $ %{} 'CodeEntry
           :doc "|Narrow a Respo component-state cursor at the framework boundary."
           :code $ quote $ defn read-cursor (states)
-            decode-map-as
-              .unwrap $ get states :cursor
-              List Dynamic
+            map
+              decode-map-as
+                .unwrap $ get states :cursor
+                List Dynamic
+              , respo.schema/state-value
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic StateValue)
-            -> $ List Dynamic
-            :generics StateValue
-            :features :js-ffi
+          :schema $ quote $ Fn States
+            -> $ List StateValue
+            :features :erased-cache :js-ffi
+            :open :decode
         'read-folded $ %{} 'CodeEntry
           :doc "|Narrow the optional folded flag stored in dynamic component state."
           :code $ quote $ defn read-folded (state fallback)
@@ -322,21 +338,33 @@
           :code $ quote $ defn read-state-data (states)
             match (get states :data)
               (:some value)
-                match (nil->option value)
-                  (:some raw)
-                    decode-map-as raw $ Map Tag Dynamic
-                  (:none) ({})
+                match value
+                  (Option opt)
+                    match opt
+                      (:some raw)
+                        filter-map-kv
+                          decode-map-as raw $ Map Tag Dynamic
+                          fn (k v)
+                            MapEntryDecision :keep k $ respo.schema/state-value v
+                      (:none) ({})
+                  _ $ match (nil->option value)
+                    (:some raw)
+                      filter-map-kv
+                        decode-map-as raw $ Map Tag Dynamic
+                        fn (k v)
+                          MapEntryDecision :keep k $ respo.schema/state-value v
+                    (:none) ({})
               (:none) ({})
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic StateValue)
-            -> $ Map Tag Dynamic
-            :generics StateValue
-            :features :js-ffi
-          :tests $ [] $ %{} 'TestEntry (:name |permits-missing-or-nil-and-rejects-non-map)
+          :schema $ quote $ Fn States
+            -> $ Map Tag StateValue
+            :features :erased-cache :js-ffi
+            :open :decode
+          :tests $ [] $ %{} 'TestEntry (:name |permits-missing-or-none-and-rejects-non-map)
             :code $ quote $ do
               assert= 0 $ count $ read-state-data ({})
               assert= 0 $ count $ read-state-data
-                {} $ :data nil
+                {} $ :data None
               assert= true $ .starts-with?
                 try
                   do
@@ -354,20 +382,21 @@
               map-indexed xs $ fn (index child)
                 keyed-element index $ comp-value (>> states index) child $ dec level
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic StateValue) (List T) Number (-> respo.schema/Element) (:generics StateValue T) (:features :state)
+          :schema $ quote $ Fn States (List T) Number (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
         'render-fields $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn render-fields (states xs level)
-            data-list->
+            keyed->
               {} $ :style $ &merge widget/style-children layout/column
               map-list-kv xs $ fn (field-key field-value)
-                hint-fn $ Fn K V $ -> (Tuple K respo.schema/Element)
-                [] field-key $ div
-                  {} $ :style layout/row
-                  comp-value states field-key 0
-                  space-x 2
-                  comp-value (data-states states field-key) field-value $ dec level
+                hint-fn $ Fn K V $ -> respo.schema/ChildPair
+                keyed-element (data-key field-key)
+                  div
+                    {} $ :style layout/row
+                    comp-value states field-key 0
+                    space-x 2
+                    comp-value (data-states states field-key) field-value $ dec level
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic StateValue) (Map K V) Number (-> respo.schema/Element) (:generics StateValue K V) (:features :state)
+          :schema $ quote $ Fn States (Map K V) Number (-> respo.schema/Element) (:generics K V) (:features :js-ffi :state)
         'style-folded $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def style-folded
             {}
@@ -377,6 +406,17 @@
               :border-radius |12px
           :examples $ []
           :schema $ quote $ Map Tag widget/StyleValue
+        'toggle-props $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn toggle-props (style cursor state folded?)
+            respo.schema/DomProps :style (Some style) :on-click $ Some $ fn (e d!)
+              hint-fn $ Fn respo.schema/RespoEvent
+                Fn respo-value.schema/Op (-> Unit) (:features :io :state)
+                -> Unit
+                :features :io :state
+              d! $ respo-value.schema/Op :states cursor $ .assoc state :folded? (not folded?)
+              , &unit
+          :examples $ []
+          :schema $ quote $ Fn (Map Tag widget/StyleValue) (List StateValue) (Map Tag StateValue) Bool (-> respo.schema/DomProps)
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns respo-value.comp.value
           :require
@@ -385,6 +425,8 @@
             respo-value.style.layout :as layout
             respo.core :refer $ defcomp <> div span keyed-> keyed-element >> data-list-> data-states
             respo.comp.space :refer $ space-x
+            respo.schema :refer $ States StateValue
+            respo.memo :refer $ data-key
     'respo-value.config $ %{} 'FileEntry
       :defs $ {}
         'dev? $ %{} 'CodeEntry (:doc |)
@@ -403,7 +445,7 @@
         '*store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *store schema/store
           :examples $ []
-          :schema $ quote $ Ref (Map Tag Dynamic)
+          :schema $ quote $ Ref (Map Tag respo.schema/StateValue)
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op)
             let
@@ -427,12 +469,17 @@
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             match (js-nullish->option build-errors)
-              (:some errors) (hud! |error errors)
+              (:some errors)
+                let
+                    show-hud-err! $ js-cast hud! $ Fn String JsObject (-> Unit)
+                  show-hud-err! |error errors
               (:none)
                 do (remove-watch! *store :rerender) (clear-cache!)
                   add-watch! *store :rerender $ fn (prev store) (render-app! render!)
                   render-app! render!
-                  hud! |ok~ |Ok
+                  let
+                      show-hud! $ js-cast hud! $ Fn String String (-> Unit)
+                    show-hud! |ok~ |Ok
             println "|Code updated."
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -476,7 +523,7 @@
         'Op $ %{} 'CodeEntry
           :doc "|Dispatch Op of the demo app, bound to the :dispatch-op type slot."
           :code $ quote $ defenum Op
-            :states (List Dynamic) Dynamic
+            :states (List respo.schema/StateValue) respo.schema/StateValue
           :examples $ []
           :schema $ quote EnumDef
         'a-bool $ %{} 'CodeEntry (:doc |)
@@ -549,7 +596,7 @@
               :states $ {}
               :cursor $ []
           :examples $ []
-          :schema $ quote $ Map Tag Dynamic
+          :schema $ quote $ Map Tag respo.schema/StateValue
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns respo-value.schema
     'respo-value.style.layout $ %{} 'FileEntry
@@ -634,13 +681,12 @@
         %{} 'CodeEntry (:doc |)
           :code $ quote $ defn updater (store op op-id) (; println store op)
             match op
-              (:states cursor s)
-                decode-map-as (update-states store cursor s) (Map Tag Dynamic)
+              (:states cursor s) (update-states store cursor s)
               _ $ do (eprintln "|Unknown op:" op) store
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) respo-value.schema/Op String
-            -> $ Map Tag Dynamic
-            :features :io
+          :schema $ quote $ Fn (Map Tag respo.schema/StateValue) respo-value.schema/Op String
+            -> $ Map Tag respo.schema/StateValue
+            :features :io :js-ffi
           :tests $ []
             %{} 'TestEntry (:name |preserves-mixed-cursor-and-store)
               :code $ quote $ let
@@ -654,27 +700,13 @@
                   get-in result $ [] :states :value |branch 7 :data
                 assert= (Some |unchanged) (get result :value)
               :tags $ #{} :alpha4-boundary :unit
-            %{} 'TestEntry (:name |preserves-root-nil-payload)
+            %{} 'TestEntry (:name |preserves-root-none-payload)
               :code $ quote $ assert=
-                {} $ :states $ {} (:data nil)
+                {} $ :states $ {} (:data None)
                 updater
                   {} $ :states $ {}
-                  :: :states ([]) nil
+                  :: :states ([]) None
                   , |test
-              :tags $ #{} :alpha4-boundary :unit
-            %{} 'TestEntry (:name |rejects-non-list-cursor)
-              :code $ quote $ let
-                  invalid $ parse-cirru-edn "|do 123"
-                assert= "|%:: enum `Op::states` payload 1 expects type `list<dynamic>`, but received `number` (123)" $ try
-                  do
-                    updater
-                      {} $ :states $ {}
-                      :: :states invalid nil
-                      , |test
-                    , |unexpected-success
-                  fn (message)
-                    hint-fn $ Fn String $ -> String
-                    , message
               :tags $ #{} :alpha4-boundary :unit
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns respo-value.updater
