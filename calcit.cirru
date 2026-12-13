@@ -61,7 +61,7 @@
               span $ {} (:inner-text hint) (:style widget/style-hint)
               div
                 {} $ :style style-value
-                comp-value states value 1
+                comp-value states value 1 schema/make-states-op
           :examples $ []
           :schema $ quote $ Fn States String Value (-> respo.schema/Element) (:generics Value) (:features :js-ffi :state)
         'data-table $ %{} 'CodeEntry (:doc |)
@@ -127,6 +127,11 @@
             :unknown
           :examples $ []
           :schema $ quote EnumDef
+        'StatesOpBuilder $ %{} 'CodeEntry
+          :doc "|Callback constructing the application's :dispatch-op value for a :states update (cursor, next-state)."
+          :code $ quote $ deftype StatesOpBuilder
+            Fn (List StateValue) (Map Tag StateValue) (-> *dispatch-op)
+          :examples $ []
         'comp-bool $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-bool (x)
             <> (str x)
@@ -140,7 +145,7 @@
           :examples $ []
           :schema $ quote $ Fn (-> respo.schema/Element)
         'comp-list $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn comp-list (states x level)
+          :code $ quote $ defn comp-list (states x level make-states-op)
             let
                 cursor $ read-cursor states
                 state $ read-state-data states
@@ -148,18 +153,18 @@
               if
                 and folded? $ not $ empty? x
                 div
-                  toggle-props (&merge widget/structure style-folded) cursor state folded?
+                  toggle-props (&merge widget/structure style-folded) cursor state folded? make-states-op
                   <>
                     str |[]~ $ .len x
                     , widget/only-text
                 div
-                  toggle-props (&merge widget/structure layout/row) cursor state folded?
+                  toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
                   <> (str |[]) widget/only-text
-                  render-children states x level
+                  render-children states x level make-states-op
           :examples $ []
-          :schema $ quote $ Fn States (List T) Number (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (List T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
         'comp-map $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn comp-map (states x level)
+          :code $ quote $ defn comp-map (states x level make-states-op)
             let
                 cursor $ read-cursor states
                 state $ read-state-data states
@@ -167,16 +172,16 @@
               if
                 and folded? $ not $ empty? x
                 div
-                  toggle-props (&merge widget/structure style-folded) cursor state folded?
+                  toggle-props (&merge widget/structure style-folded) cursor state folded? make-states-op
                   <>
                     str |{}~ $ .len x
                     , widget/only-text
                 div
-                  toggle-props (&merge widget/structure layout/row) cursor state folded?
+                  toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
                   <> |{} widget/only-text
-                  render-fields states x level
+                  render-fields states x level make-states-op
           :examples $ []
-          :schema $ quote $ Fn States (Map K V) Number (-> respo.schema/Element) (:generics K V) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (Map K V) Number StatesOpBuilder (-> respo.schema/Element) (:generics K V) (:features :js-ffi :state)
         'comp-nil $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-nil ()
             <> |nil $ &merge widget/literal $ {}
@@ -190,7 +195,7 @@
           :examples $ []
           :schema $ quote $ Fn Number (-> respo.schema/Element)
         'comp-set $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn comp-set (states x level)
+          :code $ quote $ defn comp-set (states x level make-states-op)
             let
                 cursor $ read-cursor states
                 state $ read-state-data states
@@ -198,16 +203,16 @@
               if
                 and folded? $ not $ empty? x
                 div
-                  toggle-props (&merge widget/structure style-folded) cursor state folded?
+                  toggle-props (&merge widget/structure style-folded) cursor state folded? make-states-op
                   <>
                     str |#{}~ $ .len x
                     , widget/only-text
                 div
-                  toggle-props (&merge widget/structure layout/row) cursor state folded?
+                  toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
                   <> (str |#{}) widget/only-text
-                  render-children states (.to-list x) level
+                  render-children states (.to-list x) level make-states-op
           :examples $ []
-          :schema $ quote $ Fn States (Set T) Number (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (Set T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
         'comp-string $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-string (x)
             span
@@ -226,7 +231,7 @@
           :examples $ []
           :schema $ quote $ Fn Tag (-> respo.schema/Element)
         'comp-value $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn comp-value (states x level)
+          :code $ quote $ defn comp-value (states x level make-states-op)
             match (inspect-value x)
               (:nil) (comp-nil)
               (:number n) (comp-number n)
@@ -234,16 +239,16 @@
               (:tag t) (comp-tag t)
               (:fn) (comp-function)
               (:bool b) (comp-bool b)
-              (:set s) (comp-set states s level)
-              (:list xs) (comp-list states xs level)
-              (:map m) (comp-map states m level)
+              (:set s) (comp-set states s level make-states-op)
+              (:list xs) (comp-list states xs level make-states-op)
+              (:map m) (comp-map states m level make-states-op)
               (:unknown)
                 div $ {} (:style widget/style-unknown)
                   :inner-text $ str-spaced |unknown $ to-lispy-string x
           :examples $ []
-          :schema $ quote $ Fn States T Number (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+          :schema $ quote $ Fn States T Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
         'comp-vector $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn comp-vector (states x level)
+          :code $ quote $ defn comp-vector (states x level make-states-op)
             let
                 cursor $ read-cursor states
                 state $ read-state-data states
@@ -251,16 +256,16 @@
               if
                 and folded? $ not $ empty? x
                 div
-                  toggle-props (&merge widget/structure style-folded) cursor state folded?
+                  toggle-props (&merge widget/structure style-folded) cursor state folded? make-states-op
                   <>
                     str |[]~ $ .len x
                     , widget/only-text
                 div
-                  toggle-props (&merge widget/structure layout/row) cursor state folded?
+                  toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
                   <> (str |[]) widget/only-text
-                  render-children states x level
+                  render-children states x level make-states-op
           :examples $ []
-          :schema $ quote $ Fn States (List T) Number (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (List T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
         'inspect-value $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn inspect-value (x)
             cond
@@ -376,15 +381,15 @@
                 , "|decode-map-as failed"
             :tags $ #{} :unit :value-boundary
         'render-children $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn render-children (states xs level)
+          :code $ quote $ defn render-children (states xs level make-states-op)
             keyed->
               {} $ :style $ &merge widget/style-children layout/column
               map-indexed xs $ fn (index child)
-                keyed-element index $ comp-value (>> states index) child $ dec level
+                keyed-element index $ comp-value (>> states index) child (dec level) make-states-op
           :examples $ []
-          :schema $ quote $ Fn States (List T) Number (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (List T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
         'render-fields $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn render-fields (states xs level)
+          :code $ quote $ defn render-fields (states xs level make-states-op)
             keyed->
               {} $ :style $ &merge widget/style-children layout/column
               map-list-kv xs $ fn (field-key field-value)
@@ -392,11 +397,11 @@
                 keyed-element (data-key field-key)
                   div
                     {} $ :style layout/row
-                    comp-value states field-key 0
+                    comp-value states field-key 0 make-states-op
                     space-x 2
-                    comp-value (data-states states field-key) field-value $ dec level
+                    comp-value (data-states states field-key) field-value (dec level) make-states-op
           :examples $ []
-          :schema $ quote $ Fn States (Map K V) Number (-> respo.schema/Element) (:generics K V) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (Map K V) Number StatesOpBuilder (-> respo.schema/Element) (:generics K V) (:features :js-ffi :state)
         'style-folded $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def style-folded
             {}
@@ -407,16 +412,16 @@
           :examples $ []
           :schema $ quote $ Map Tag widget/StyleValue
         'toggle-props $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn toggle-props (style cursor state folded?)
+          :code $ quote $ defn toggle-props (style cursor state folded? make-states-op)
             respo.schema/DomProps :style (Some style) :on-click $ Some $ fn (e d!)
               hint-fn $ Fn respo.schema/RespoEvent
-                Fn respo-value.schema/Op (-> Unit) (:features :io :state)
+                Fn *dispatch-op (-> Unit) (:features :io :state)
                 -> Unit
                 :features :io :state
-              d! $ respo-value.schema/Op :states cursor $ .assoc state :folded? (not folded?)
+              d! $ make-states-op cursor $ .assoc state :folded? (not folded?)
               , &unit
           :examples $ []
-          :schema $ quote $ Fn (Map Tag widget/StyleValue) (List StateValue) (Map Tag StateValue) Bool (-> respo.schema/DomProps)
+          :schema $ quote $ Fn (Map Tag widget/StyleValue) (List StateValue) (Map Tag StateValue) Bool StatesOpBuilder (-> respo.schema/DomProps)
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns respo-value.comp.value
           :require
@@ -590,6 +595,10 @@
           :code $ quote $ def a-vector ([] 1 2 3)
           :examples $ []
           :schema $ quote $ List Number
+        'make-states-op $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn make-states-op (cursor next-state) (Op :states cursor next-state)
+          :examples $ []
+          :schema $ quote $ Fn (List respo.schema/StateValue) (Map Tag respo.schema/StateValue) (-> Op)
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
             {}
