@@ -450,7 +450,7 @@
         '*store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *store schema/store
           :examples $ []
-          :schema $ quote $ Ref (Map Tag respo.schema/StateValue)
+          :schema $ quote $ Ref (Map Tag respo.schema/StateValue) (:open :cache)
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op)
             let
