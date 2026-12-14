@@ -450,20 +450,20 @@
         '*store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *store schema/store
           :examples $ []
-          :schema $ quote $ Ref (Map Tag respo.schema/StateValue) (:open :cache)
+          :schema $ quote $ Ref (Map Tag respo.schema/StateValue)
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op)
             let
                 store $ updater @*store op $ generate-id!
               reset! *store store
+              render-app! render!
               , &unit
           :examples $ []
-          :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             if ssr? $ render-app! realize-ssr!
             render-app! render!
-            add-watch! *store :rerender $ fn (prev store) (render-app! render!)
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'mount-target $ %{} 'CodeEntry (:doc |)
@@ -479,9 +479,7 @@
                     show-hud-err! $ js-cast hud! $ Fn String JsObject (-> Unit)
                   show-hud-err! |error errors
               (:none)
-                do (remove-watch! *store :rerender) (clear-cache!)
-                  add-watch! *store :rerender $ fn (prev store) (render-app! render!)
-                  render-app! render!
+                do (clear-cache!) (render-app! render!)
                   let
                       show-hud! $ js-cast hud! $ Fn String String (-> Unit)
                     show-hud! |ok~ |Ok
@@ -494,7 +492,7 @@
           :examples $ []
           :schema $ quote $ Fn
             Fn respo.dom/DomElement respo.schema/Component
-              Fn schema/Op (-> Unit) (:features :io :state)
+              Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
               -> Unit
               :features :io :js-ffi :state
             -> Unit
