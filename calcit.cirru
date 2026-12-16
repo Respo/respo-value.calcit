@@ -315,7 +315,7 @@
           :code $ quote $ defn read-folded (state fallback)
             match (get state :folded?)
               (:some value)
-                match (nil->option value)
+                match (js-nullish->option value)
                   (:some raw) (decode-map-as raw 'Bool)
                   (:none) fallback
               (:none) fallback
@@ -361,7 +361,7 @@
                           fn (k v)
                             MapEntryDecision :keep k $ respo.schema/state-value v
                       (:none) ({})
-                  _ $ match (nil->option value)
+                  _ $ match (js-nullish->option value)
                     (:some raw)
                       filter-map-kv
                         decode-map-as raw $ Map Tag Dynamic
@@ -712,8 +712,8 @@
                   result $ updater store
                     :: :states ([] :value |branch 7) 42
                     , |test
-                assert= (Result :ok 42)
-                  get-in result $ [] :states :value |branch 7 :data
+                assert= (Some 42)
+                  respo.cursor/get-state-at result $ [] :states :value |branch 7 :data
                 assert= (Some |unchanged) (get result :value)
               :tags $ #{} :alpha4-boundary :unit
             %{} 'TestEntry (:name |preserves-root-none-payload)
