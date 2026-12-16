@@ -50,7 +50,7 @@
                       (:some value)
                         comp-section (>> states idx) (:label entry) value
                       (:none)
-                        comp-section (>> states idx) (:label entry) nil
+                        comp-section (>> states idx) (:label entry) None
                 comp-inspect |States states $ {}
           :examples $ []
           :schema $ quote $ Fn (Map Tag V) (-> respo.schema/Component) (:generics V) (:features :state)
@@ -288,8 +288,12 @@
               (list? x)
                 InspectedValue :list $ map x respo.schema/state-value
               (map? x)
-                InspectedValue :map $ filter-map-kv x $ fn (k v)
-                  MapEntryDecision :keep (respo.schema/state-value k) (respo.schema/state-value v)
+                InspectedValue :map $ foldl (&map:to-list x)
+                  assert-type ({}) (Map StateValue StateValue)
+                  fn (acc pair)
+                    .assoc acc
+                      respo.schema/state-value $ &list:nth pair 0
+                      respo.schema/state-value $ &list:nth pair 1
               true $ InspectedValue :unknown
           :examples $ []
           :schema $ quote $ Fn T (-> InspectedValue) (:generics T) (:features :erased-cache :js-ffi) (:open :reflect)
@@ -324,7 +328,12 @@
                 {} $ :folded? false
                 , true
               assert= true $ read-folded
-                {} $ :folded? nil
+                {} $ :folded? $
+                  fn ()
+                    hint-fn $ Fn
+                      -> $ JsNullish Bool
+                      :features :js-ffi
+                    , nil
                 , true
               assert= true $ .starts-with?
                 try
