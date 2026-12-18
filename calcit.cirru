@@ -45,7 +45,7 @@
                 span $ {}
                 keyed-> ({})
                   map-indexed data-table $ fn (idx entry)
-                    hint-fn $ Fn Number DemoEntry $ -> respo.schema/ChildPair
+                    fn-type $ Fn Number DemoEntry $ -> respo.schema/ChildPair
                     keyed-element idx $ match (:value entry)
                       (:some value)
                         comp-section (>> states idx) (:label entry) value
@@ -330,7 +330,7 @@
               assert= true $ read-folded
                 {} $ :folded? $
                   fn ()
-                    hint-fn $ Fn
+                    fn-type $ Fn
                       -> $ JsNullish Bool
                       :features :js-ffi
                     , nil
@@ -343,7 +343,7 @@
                       , true
                     , |unexpected-success
                   fn (message)
-                    hint-fn $ Fn String $ -> String
+                    fn-type $ Fn String $ -> String
                     , message
                 , "|decode-map-as failed"
             :tags $ #{} :unit :value-boundary
@@ -385,7 +385,7 @@
                     read-state-data $ {} $ :data 123
                     , |unexpected-success
                   fn (message)
-                    hint-fn $ Fn String $ -> String
+                    fn-type $ Fn String $ -> String
                     , message
                 , "|decode-map-as failed"
             :tags $ #{} :unit :value-boundary
@@ -402,7 +402,7 @@
             keyed->
               {} $ :style $ &merge widget/style-children layout/column
               map-list-kv xs $ fn (field-key field-value)
-                hint-fn $ Fn K V $ -> respo.schema/ChildPair
+                fn-type $ Fn K V $ -> respo.schema/ChildPair
                 keyed-element (data-key field-key)
                   div
                     {} $ :style layout/row
@@ -423,7 +423,7 @@
         'toggle-props $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn toggle-props (style cursor state folded? make-states-op)
             respo.schema/DomProps :style (Some style) :on-click $ Some $ fn (e d!)
-              hint-fn $ Fn respo.schema/RespoEvent
+              fn-type $ Fn respo.schema/RespoEvent
                 Fn *dispatch-op (-> Unit) (:features :io :state)
                 -> Unit
                 :features :io :state
@@ -545,7 +545,7 @@
         'a-function $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def a-function
             fn (x)
-              hint-fn $ Fn Number $ -> Number
+              fn-type $ Fn Number $ -> Number
               + x 1
           :examples $ []
           :schema $ quote $ Fn Number (-> Number)
