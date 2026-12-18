@@ -45,7 +45,6 @@
                 span $ {}
                 keyed-> ({})
                   map-indexed data-table $ fn (idx entry)
-                    fn-type $ Fn Number DemoEntry $ -> respo.schema/ChildPair
                     keyed-element idx $ match (:value entry)
                       (:some value)
                         comp-section (>> states idx) (:label entry) value
@@ -271,15 +270,11 @@
             cond
                 nil? x
                 InspectedValue :nil
-              (number? x)
-                InspectedValue :number $ unsafe-coerce x Number
-              (string? x)
-                InspectedValue :string $ unsafe-coerce x String
-              (tag? x)
-                InspectedValue :tag $ unsafe-coerce x Tag
+              (number? x) (InspectedValue :number x)
+              (string? x) (InspectedValue :string x)
+              (tag? x) (InspectedValue :tag x)
               (fn? x) (InspectedValue :fn)
-              (bool? x)
-                InspectedValue :bool $ unsafe-coerce x Bool
+              (bool? x) (InspectedValue :bool x)
               (set? x)
                 InspectedValue :set $ foldl (.to-list x)
                   assert-type (#{}) (Set StateValue)
@@ -321,32 +316,28 @@
               (:none) fallback
           :examples $ []
           :schema $ quote $ Fn (Map Tag StateValue) Bool (-> Bool) (:generics StateValue) (:features :js-ffi)
-          :tests $ [] $ %{} 'TestEntry (:name |preserves-falsy-nil-and-rejects-non-bool)
-            :code $ quote $ do
-              assert= true $ read-folded ({}) true
-              assert= false $ read-folded
-                {} $ :folded? false
+          :tests $ []
+            %{} 'TestEntry (:name |preserves-falsy-nil-and-rejects-non-bool)
+              :code $ quote $ let
+                  nil-val $
+                    fn ()
+                      fn-type $ Fn
+                        -> $ JsNullish Bool
+                        :features :js-ffi
+                      , nil
+                assert= true $ read-folded ({}) true
+                assert= false $ read-folded
+                  {} $ :folded? false
+                  , true
+                assert= true $ read-folded
+                  {} $ :folded? nil-val
+                  , true
+              :tags $ #{} :unit :value-boundary
+            %{} 'TestEntry (:expect-trap "|decode-map-as failed") (:name |rejects-non-bool-folded)
+              :code $ quote $ read-folded
+                {} $ :folded? |false
                 , true
-              assert= true $ read-folded
-                {} $ :folded? $
-                  fn ()
-                    fn-type $ Fn
-                      -> $ JsNullish Bool
-                      :features :js-ffi
-                    , nil
-                , true
-              assert= true $ .starts-with?
-                try
-                  do
-                    read-folded
-                      {} $ :folded? |false
-                      , true
-                    , |unexpected-success
-                  fn (message)
-                    fn-type $ Fn String $ -> String
-                    , message
-                , "|decode-map-as failed"
-            :tags $ #{} :unit :value-boundary
+              :tags $ #{} :unit :value-boundary
         'read-state-data $ %{} 'CodeEntry
           :doc "|Narrow the dynamic component-state payload to the map used by this inspector."
           :code $ quote $ defn read-state-data (states)
@@ -374,21 +365,17 @@
             -> $ Map Tag StateValue
             :features :erased-cache :js-ffi
             :open :decode
-          :tests $ [] $ %{} 'TestEntry (:name |permits-missing-or-none-and-rejects-non-map)
-            :code $ quote $ do
-              assert= 0 $ count $ read-state-data ({})
-              assert= 0 $ count $ read-state-data
-                {} $ :data None
-              assert= true $ .starts-with?
-                try
-                  do
-                    read-state-data $ {} $ :data 123
-                    , |unexpected-success
-                  fn (message)
-                    fn-type $ Fn String $ -> String
-                    , message
-                , "|decode-map-as failed"
-            :tags $ #{} :unit :value-boundary
+          :tests $ []
+            %{} 'TestEntry (:name |permits-missing-or-none-and-rejects-non-map)
+              :code $ quote $ do
+                assert= 0 $ count $ read-state-data ({})
+                assert= 0 $ count $ read-state-data
+                  {} $ :data None
+              :tags $ #{} :unit :value-boundary
+            %{} 'TestEntry (:expect-trap "|decode-map-as failed") (:name |rejects-non-map-data)
+              :code $ quote $ read-state-data
+                {} $ :data 123
+              :tags $ #{} :unit :value-boundary
         'render-children $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn render-children (states xs level make-states-op)
             keyed->
@@ -544,9 +531,7 @@
           :schema $ quote Bool
         'a-function $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def a-function
-            fn (x)
-              fn-type $ Fn Number $ -> Number
-              + x 1
+            fn (x) (+ x 1)
           :examples $ []
           :schema $ quote $ Fn Number (-> Number)
           :tests $ [] $ %{} 'TestEntry (:name |increments-a-number)
