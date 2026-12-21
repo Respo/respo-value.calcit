@@ -138,3 +138,42 @@ test('custom downstream states-op builder receives cursor and toggled state', ()
   assert.deepEqual(clt.listToArray(captured.cursor), ['custom', 0]);
   assert.equal(read_folded(captured.nextState, false), true);
 });
+
+test('nominal Struct (Element) and Enum values render with type/variant identity and fold toggling (#55)', () => {
+  const demoHtml = with_memo_frame(() => make_string(comp_container(map(t.states, map()))));
+  assert.doesNotMatch(demoHtml, /\bunknown\b/);
+  assert.match(demoHtml, /Element\{\}/);
+
+  const someTags = clt.init_tags(['some', 'none']);
+  const someVal = clt._PCT__$o__$o_(clt.Option, someTags.some, 42);
+  const noneVal = clt._PCT__$o__$o_(clt.Option, someTags.none);
+
+  const someExpanded = with_memo_frame(() => make_string(comp_value(states, someVal, 2, make_states_op)));
+  assert.match(someExpanded, /Option :some/);
+  assert.match(someExpanded, /42/);
+
+  const someFolded = with_memo_frame(() => make_string(comp_value(states, someVal, 0, make_states_op)));
+  assert.match(someFolded, /Option :some~1/);
+
+  const noneHtml = with_memo_frame(() => make_string(comp_value(states, noneVal, 2, make_states_op)));
+  assert.match(noneHtml, /Option :none/);
+
+  // Verify fold toggling on nominal Enum with payload
+  const enumEl = with_memo_frame(() => comp_value(map(t.cursor, list('sample'), t.data, map(t['folded?'], false)), someVal, 1, make_states_op));
+  const enumClick = clt.option_$o_unwrap(clt.get(enumEl.event, t.click));
+  let enumOp;
+  enumClick(null, op => { enumOp = op; });
+  assert.equal(enumOp.tag, 'states');
+  assert.equal(read_folded(enumOp.fields[1], false), true);
+
+  // Verify fold toggling on nominal Struct (Element)
+  const elem = with_memo_frame(() => comp_value(states, 1, 1, make_states_op));
+  const structEl = with_memo_frame(() => comp_value(map(t.cursor, list('sample'), t.data, map(t['folded?'], false)), elem, 1, make_states_op));
+  const structHtml = with_memo_frame(() => make_string(structEl));
+  assert.match(structHtml, /Element\{\}/);
+  const structClick = clt.option_$o_unwrap(clt.get(structEl.event, t.click));
+  let structOp;
+  structClick(null, op => { structOp = op; });
+  assert.equal(structOp.tag, 'states');
+  assert.equal(read_folded(structOp.fields[1], false), true);
+});

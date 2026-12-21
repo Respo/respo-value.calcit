@@ -120,10 +120,12 @@
       :defs $ {}
         'InspectedValue $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defenum InspectedValue (:nil) (:number Number) (:string String) (:tag Tag) (:fn) (:bool Bool)
-            :set $ Set respo.schema/StateValue
-            :list $ List respo.schema/StateValue
-            :map $ Map respo.schema/StateValue respo.schema/StateValue
-            :unknown
+            :set $ List InspectedValue
+            :list $ List InspectedValue
+            :map $ Map respo.schema/StateValue InspectedValue
+            :struct Tag $ Map Tag InspectedValue
+            :enum String $ List InspectedValue
+            :unknown String
           :examples $ []
           :schema $ quote EnumDef
         'StatesOpBuilder $ %{} 'CodeEntry
@@ -137,12 +139,77 @@
               &merge widget/literal $ {} $ :color (hsl 320 100 40)
           :examples $ []
           :schema $ quote $ Fn Bool (-> respo.schema/Element)
+        'comp-enum $ %{} 'CodeEntry
+          :doc "|Render a nominal Enum value with its variant tag and expandable payload."
+          :code $ quote $ defn comp-enum (states header payload level make-states-op)
+            let
+                cursor $ read-cursor states
+                state $ read-state-data states
+                folded? $ read-folded state $ < level 1
+              if (empty? payload)
+                div
+                  {} $ :style widget/structure
+                  <> header widget/only-text
+                if folded?
+                  div
+                    toggle-props (&merge widget/structure style-folded) cursor state folded? make-states-op
+                    <>
+                      str header |~ $ .len payload
+                      , widget/only-text
+                  div
+                    toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
+                    <> header widget/only-text
+                    render-inspected-children states payload level make-states-op
+          :examples $ []
+          :schema $ quote $ Fn States String (List InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
         'comp-function $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-function ()
             <> |fn $ &merge widget/literal $ {}
               :color $ hsl 0 90 70
           :examples $ []
           :schema $ quote $ Fn (-> respo.schema/Element)
+        'comp-inspected-collection $ %{} 'CodeEntry
+          :doc "|Render an inspected list or set with fold/unfold toggling."
+          :code $ quote $ defn comp-inspected-collection (states prefix xs level make-states-op)
+            let
+                cursor $ read-cursor states
+                state $ read-state-data states
+                folded? $ read-folded state $ < level 1
+              if
+                and folded? $ not $ empty? xs
+                div
+                  toggle-props (&merge widget/structure style-folded) cursor state folded? make-states-op
+                  <>
+                    str prefix |~ $ .len xs
+                    , widget/only-text
+                div
+                  toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
+                  <> prefix widget/only-text
+                  render-inspected-children states xs level make-states-op
+          :examples $ []
+          :schema $ quote $ Fn States String (List InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
+          :tags $ #{} :internal
+        'comp-inspected-map $ %{} 'CodeEntry
+          :doc "|Render an inspected map with fold/unfold toggling and heterogeneous keys."
+          :code $ quote $ defn comp-inspected-map (states xs level make-states-op)
+            let
+                cursor $ read-cursor states
+                state $ read-state-data states
+                folded? $ read-folded state $ < level 1
+              if
+                and folded? $ not $ empty? xs
+                div
+                  toggle-props (&merge widget/structure style-folded) cursor state folded? make-states-op
+                  <>
+                    str |{}~ $ .len xs
+                    , widget/only-text
+                div
+                  toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
+                  <> |{} widget/only-text
+                  render-inspected-fields states xs level make-states-op
+          :examples $ []
+          :schema $ quote $ Fn States (Map StateValue InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
+          :tags $ #{} :internal
         'comp-list $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-list (states x level make-states-op)
             let
@@ -223,6 +290,27 @@
               <> x
           :examples $ []
           :schema $ quote $ Fn String (-> respo.schema/Element)
+        'comp-struct $ %{} 'CodeEntry
+          :doc "|Render a nominal Struct value with its type name and expandable fields."
+          :code $ quote $ defn comp-struct (states name-tag fields level make-states-op)
+            let
+                cursor $ read-cursor states
+                state $ read-state-data states
+                folded? $ read-folded state $ < level 1
+                label $ .to-string name-tag
+              if
+                and folded? $ not $ empty? fields
+                div
+                  toggle-props (&merge widget/structure style-folded) cursor state folded? make-states-op
+                  <>
+                    str label |{}~ $ .len fields
+                    , widget/only-text
+                div
+                  toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
+                  <> (str label |{}) widget/only-text
+                  render-inspected-fields states fields level make-states-op
+          :examples $ []
+          :schema $ quote $ Fn States Tag (Map Tag InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
         'comp-tag $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-tag (x)
             <> (str x)
@@ -231,19 +319,7 @@
           :schema $ quote $ Fn Tag (-> respo.schema/Element)
         'comp-value $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-value (states x level make-states-op)
-            match (inspect-value x)
-              (:nil) (comp-nil)
-              (:number n) (comp-number n)
-              (:string s) (comp-string s)
-              (:tag t) (comp-tag t)
-              (:fn) (comp-function)
-              (:bool b) (comp-bool b)
-              (:set s) (comp-set states s level make-states-op)
-              (:list xs) (comp-list states xs level make-states-op)
-              (:map m) (comp-map states m level make-states-op)
-              (:unknown)
-                div $ {} (:style widget/style-unknown)
-                  :inner-text $ str-spaced |unknown $ to-lispy-string x
+            render-inspected states (inspect-value x) level make-states-op
           :examples $ []
           :schema $ quote $ Fn States T Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
         'comp-vector $ %{} 'CodeEntry (:doc |)
@@ -265,6 +341,66 @@
                   render-children states x level make-states-op
           :examples $ []
           :schema $ quote $ Fn States (List T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+        'enum-header-of $ %{} 'CodeEntry
+          :doc "|Extract nominal Enum type and variant label from to-lispy-string output."
+          :code $ quote $ defn enum-header-of (lispy)
+            let
+                trimmed $ .strip-suffix (.strip-prefix lispy "|(") "|)"
+                parts $ .split trimmed "| "
+              match (nth parts 0)
+                (:some head)
+                  cond
+                      = head |%::
+                      let
+                          type-name $ match (nth parts 1)
+                            (:some t) (.strip-prefix t |')
+                            (:none) |Enum
+                          variant $ match (nth parts 2)
+                            (:some v) v
+                            (:none) |:unknown
+                        str type-name "| " variant
+                    (= head |::)
+                      match (nth parts 1)
+                        (:some v) (str "|:: " v)
+                        (:none) |::
+                    true |Enum
+                (:none) |Enum
+          :examples $ []
+          :schema $ quote $ Fn String (-> String)
+          :tags $ #{} :internal
+          :tests $ [] $ %{} 'TestEntry (:name |parses-nominal-and-tuple-headers)
+            :code $ quote $ do
+              assert= "|Option :none" $ enum-header-of "|(%:: 'Option :none)"
+              assert= "|Option :some" $ enum-header-of "|(%:: 'Option :some 42)"
+              assert= "|:: :pair" $ enum-header-of "|(:: :pair 1 2)"
+        'inspect-enum $ %{} 'CodeEntry
+          :doc "|Decode a nominal enum variant tag and payload list on an explicit decode boundary."
+          :code $ quote $ defn inspect-enum (x)
+            let
+                ev $ decode-map-as x Dynamic
+                header $ enum-header-of $ to-lispy-string x
+                params $ map
+                  decode-map-as (&enum:params ev) (List Dynamic)
+                  , inspect-value
+              InspectedValue :enum header params
+          :examples $ []
+          :schema $ quote $ Fn T (-> InspectedValue) (:generics T) (:features :erased-cache :js-ffi) (:open :decode)
+          :tags $ #{} :internal
+        'inspect-struct-fields $ %{} 'CodeEntry
+          :doc "|Decode nominal struct fields into a StateValue map on an explicit decode boundary."
+          :code $ quote $ defn inspect-struct-fields (x)
+            match (try-struct->map x)
+              (:some raw-fields)
+                filter-map-kv raw-fields $ fn (k v)
+                  MapEntryDecision :keep k $ inspect-value v
+              (:none) ({})
+          :examples $ []
+          :schema $ quote $ Fn T
+            -> $ Map Tag InspectedValue
+            :generics T
+            :features :erased-cache :js-ffi
+            :open :decode
+          :tags $ #{} :internal
         'inspect-value $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn inspect-value (x)
             cond
@@ -276,22 +412,41 @@
               (fn? x) (InspectedValue :fn)
               (bool? x) (InspectedValue :bool x)
               (set? x)
-                InspectedValue :set $ foldl (.to-list x)
-                  assert-type (#{}) (Set StateValue)
-                  fn (acc item)
-                    .include acc $ respo.schema/state-value item
+                InspectedValue :set $ map (.to-list x) inspect-value
               (list? x)
-                InspectedValue :list $ map x respo.schema/state-value
+                InspectedValue :list $ map x inspect-value
               (map? x)
                 InspectedValue :map $ foldl (&map:to-list x)
-                  assert-type ({}) (Map StateValue StateValue)
+                  assert-type ({}) (Map StateValue InspectedValue)
                   fn (acc pair)
                     .assoc acc
                       respo.schema/state-value $ &list:nth pair 0
-                      respo.schema/state-value $ &list:nth pair 1
-              true $ InspectedValue :unknown
+                      inspect-value $ &list:nth pair 1
+              (&struct? x)
+                InspectedValue :struct (&struct:get-name x) (inspect-struct-fields x)
+              (enum? x) (inspect-enum x)
+              true $ InspectedValue :unknown $ to-lispy-string x
           :examples $ []
           :schema $ quote $ Fn T (-> InspectedValue) (:generics T) (:features :erased-cache :js-ffi) (:open :reflect)
+          :tests $ [] $ %{} 'TestEntry (:name |inspects-nominal-struct-and-enum)
+            :code $ quote $ do
+              match
+                inspect-value $ div $ {}
+                (:struct name-tag fields)
+                  do (assert= :Element name-tag)
+                    assert= true $ .some? $ get fields :name
+                _ $ raise "|expected :struct for Element"
+              match
+                inspect-value $ Some 42
+                (:enum header payload)
+                  do (assert= "|Option :some" header)
+                    assert= 1 $ .len payload
+                _ $ raise "|expected :enum for Option :some"
+              match (inspect-value None)
+                (:enum header payload)
+                  do (assert= "|Option :none" header)
+                    assert= 0 $ .len payload
+                _ $ raise "|expected :enum for Option :none"
         'read-cursor $ %{} 'CodeEntry
           :doc "|Narrow a Respo component-state cursor at the framework boundary."
           :code $ quote $ defn read-cursor (states)
@@ -398,6 +553,53 @@
                     comp-value (data-states states field-key) field-value (dec level) make-states-op
           :examples $ []
           :schema $ quote $ Fn States (Map K V) Number StatesOpBuilder (-> respo.schema/Element) (:generics K V) (:features :js-ffi :state)
+        'render-inspected $ %{} 'CodeEntry
+          :doc "|Render an InspectedValue tree with fold/unfold state."
+          :code $ quote $ defn render-inspected (states inspected level make-states-op)
+            match inspected
+              (:nil) (comp-nil)
+              (:number n) (comp-number n)
+              (:string s) (comp-string s)
+              (:tag t) (comp-tag t)
+              (:fn) (comp-function)
+              (:bool b) (comp-bool b)
+              (:set xs) (comp-inspected-collection states |#{} xs level make-states-op)
+              (:list xs) (comp-inspected-collection states |[] xs level make-states-op)
+              (:map m) (comp-inspected-map states m level make-states-op)
+              (:struct name-tag fields) (comp-struct states name-tag fields level make-states-op)
+              (:enum header payload) (comp-enum states header payload level make-states-op)
+              (:unknown text)
+                div $ {} (:style widget/style-unknown)
+                  :inner-text $ str-spaced |unknown text
+          :examples $ []
+          :schema $ quote $ Fn States InspectedValue Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
+          :tags $ #{} :internal
+        'render-inspected-children $ %{} 'CodeEntry
+          :doc "|Render inspected child elements with indexed cursor states."
+          :code $ quote $ defn render-inspected-children (states xs level make-states-op)
+            keyed->
+              {} $ :style $ &merge widget/style-children layout/column
+              map-indexed xs $ fn (index child)
+                keyed-element index $ render-inspected (>> states index) child (dec level) make-states-op
+          :examples $ []
+          :schema $ quote $ Fn States (List InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
+          :tags $ #{} :internal
+        'render-inspected-fields $ %{} 'CodeEntry
+          :doc "|Render inspected map or struct fields while preserving raw field keys."
+          :code $ quote $ defn render-inspected-fields (states xs level make-states-op)
+            keyed->
+              {} $ :style $ &merge widget/style-children layout/column
+              map-list-kv xs $ fn (field-key field-value)
+                fn-type $ Fn K InspectedValue $ -> respo.schema/ChildPair
+                keyed-element (data-key field-key)
+                  div
+                    {} $ :style layout/row
+                    comp-value states field-key 0 make-states-op
+                    space-x 2
+                    render-inspected (data-states states field-key) field-value (dec level) make-states-op
+          :examples $ []
+          :schema $ quote $ Fn States (Map K InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:generics K) (:features :js-ffi :state)
+          :tags $ #{} :internal
         'style-folded $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def style-folded
             {}
