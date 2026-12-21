@@ -117,7 +117,7 @@ respo.memo/with-memo-frame $ fn ()
 
 List/Vector/Set/Map 展开折叠仍派发单个 Enum；dispatch 在进入 updater 前检查真实 Enum。Demo 使用名义 DemoEntry 保留 String 标题与异构值的关系，纯 updater 的测试不装载浏览器 HUD。三个 watcher 的 add/remove key 保持一致；原热更新和页面报错行为保持。
 
-**已知限制：** Map 的 nil key 原本就被 Respo 的 keyed-child non-nil 检查拒绝；Bool key 与 List key 已用 0.6.3 的真实生成 JS/HTML 渲染确认支持，不能把 nil 的既有限制说成 0.19 新回归。nominal Struct/Enum 仍可能走 unknown fallback，无法按字段/载荷展开，见 [#55](https://github.com/Respo/respo-value.calcit/issues/55)。本次不将这一展示缺口说成修复，也不为它添加编译器专用 proof/rewrite。覆盖率与 Dynamic 是诊断视图，不代表类型债务清零或所有平台已验收。
+**已知限制：** Map 的 nil key 原本就被 Respo 的 keyed-child non-nil 检查拒绝；Bool key 与 List key 已用真实生成 JS/HTML 渲染确认支持。nominal Struct 与 Enum 现已支持按真实类型名/字段与 variant/载荷展开，并复用既有折叠状态。覆盖率与 Dynamic 是诊断视图，不代表所有平台已验收。
 
 ### 开发与验证
 
