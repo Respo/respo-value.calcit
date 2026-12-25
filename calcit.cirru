@@ -814,10 +814,10 @@
             %{} 'TestEntry (:name |preserves-mixed-cursor-and-store)
               :code $ quote $ let
                   store $ {}
-                    :states $ {}
-                    :value |unchanged
+                    :states $ respo.schema/state-value $ {}
+                    :value $ respo.schema/state-value |unchanged
                   result $ updater store
-                    :: :states ([] :value |branch 7) 42
+                    respo-value.schema/Op :states ([] :value |branch 7) 42
                     , |test
                 assert= (Some 42)
                   respo.cursor/get-state-at result $ [] :states :value |branch 7 :data
@@ -828,7 +828,7 @@
                 {} $ :states $ {} (:data None)
                 updater
                   {} $ :states $ {}
-                  :: :states ([]) None
+                  respo-value.schema/Op :states ([]) None
                   , |test
               :tags $ #{} :alpha4-boundary :unit
       :ns $ %{} 'NsEntry $ :code
