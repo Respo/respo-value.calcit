@@ -5,6 +5,8 @@ Respo Value component in Calcit-js
 
 Demo http://repo.respo-mvc.org/value.calcit/ .
 
+在线源码浏览：<a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/respo-value.calcit" target="_blank" rel="noopener noreferrer">Calcit Viewer</a>
+
 ### 0.7.23 / Calcit 0.62.0-alpha.6
 
 配对 Calcit / `@calcit/procs` 0.62.0-alpha.6、Respo 0.20.13 和 JS-FFI 0.2.44；修复 `respo-value.comp.value/toggle-props` 硬编码 `respo-value.schema/Op` 导致下游应用自定义 `:dispatch-op` 类型槽时报错的问题。`comp-value` 及集合渲染辅助函数新增第四个参数 `make-states-op`（`StatesOpBuilder`），返回下游应用的 `*dispatch-op` 值。
