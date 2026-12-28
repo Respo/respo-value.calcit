@@ -9,3 +9,5 @@ package.cirru
 js-out/
 node_modules/
 dist/
+
+.DS_Store

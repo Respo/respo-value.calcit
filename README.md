@@ -7,6 +7,14 @@ Demo http://repo.respo-mvc.org/value.calcit/ .
 
 在线源码浏览：<a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Respo/respo-value.calcit" target="_blank" rel="noopener noreferrer">Calcit Viewer</a>
 
+### 0.8.0 / Respo 0.21.0 多态 Hooks
+
+升级到 `Respo/respo.calcit 0.21.0`（配对 Calcit `>=0.80.1`），接入 `respo.hooks` 多态状态派发能力，免除在每层组件手动透传 `StatesOpBuilder`：
+
+- 新增 `comp-inspected-value (states v level)`：三参数组件辅助函数，内部通过 `respo.hooks/build-states-op` 从已绑定 `bind-states-op`（或全局 `register-states-op!`）的 `states` 自动推导 `*dispatch-op` 并委托给 `comp-value`。
+- 新增 `ValueInspectorPlugin`（实现 `respo.hooks/RespoPlugin` `.ui` 与 `ValueInspectorOps` `.with-level` / `.level` / `.folded?` / `.toggle!`）、`use-value-inspector (states v)`（默认 `level` 为 `0`）与 `use-value-inspector-at (states v level)`。
+- 四参数 `comp-value (states data level state-op)` 及集合渲染辅助函数保持 100% 向后兼容；`StatesOpBuilder` 放宽允许 `:state` 特性。
+
 ### 0.7.23 / Calcit 0.62.0-alpha.6
 
 配对 Calcit / `@calcit/procs` 0.62.0-alpha.6、Respo 0.20.13 和 JS-FFI 0.2.44；修复 `respo-value.comp.value/toggle-props` 硬编码 `respo-value.schema/Op` 导致下游应用自定义 `:dispatch-op` 类型槽时报错的问题。`comp-value` 及集合渲染辅助函数新增第四个参数 `make-states-op`（`StatesOpBuilder`），返回下游应用的 `*dispatch-op` 值。
@@ -110,9 +118,22 @@ dynamic-method / deprecated 为零。实际数字树的静态和回归证据见 
 
 ### 用法与真实边界
 
+推荐在根部通过 `respo.hooks/bind-states-op`（或启动时 `register-states-op!`）绑定一次状态动作构造器，子组件即可直接使用 `use-value-inspector`（`RespoPlugin` `.ui`）或三参数 `comp-inspected-value`，无需逐层传递 `make-states-op`：
+
+```cirru.no-check
+let
+    states $ respo.hooks/bind-states-op raw-states make-states-op
+    inspector $ .with-level
+      respo-value.comp.value/use-value-inspector (>> states :value) v
+      , 1
+  .ui inspector
+```
+
+也可以直接获取 `respo.schema/Element`（或沿用完全兼容的四参数 `comp-value`）：
+
 ```cirru.no-check
 respo.memo/with-memo-frame $ fn ()
-  make-string $ respo-value.comp.value/comp-value (>> states :value) v 0 make-states-op
+  make-string $ respo-value.comp.value/comp-inspected-value (>> states :value) v 0
 ```
 
 第四个参数 `make-states-op` 接收 `(cursor next-state)` 并返回当前应用绑定到 `:dispatch-op` 类型槽的操作值；第三个参数是默认展开层数。公开 `comp-value` 返回 `respo.schema/Element`；Demo 根组件 `comp-container` 返回 `respo.schema/Component`。展示任意异构值的入口仍开放，不伪造 Map/Struct 强转。cursor 必须通过实际 List 检查，folded 状态通过 Bool 检查；缺失或非法 cursor 仍拒绝，false、nil payload 与混合 cursor key 的既有行为保持。Demo `updater` 的 op 写成 `respo-value.schema/Op`，不在 Op 里的操作在编译期报错，不再走运行时的未知操作回退；非列表 cursor 在构造 `Op::states` 时就被拒绝。

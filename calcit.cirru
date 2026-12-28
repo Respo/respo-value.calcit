@@ -36,7 +36,8 @@
         'comp-container $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-container (store)
             let
-                states $ read-states store
+                raw-states $ read-states store
+                states $ bind-states-op raw-states schema/make-states-op
               div
                 {} $ :style layout/container
                 span $ {}
@@ -47,17 +48,55 @@
                         comp-section (>> states idx) (:label entry) value
                       (:none)
                         comp-section (>> states idx) (:label entry) None
-                comp-inspect |States states $ {}
-          :schema $ quote $ Fn (Map Tag V) (-> respo.schema/Component) (:generics V) (:features :state)
+                comp-inspect |States raw-states $ {}
+          :schema $ quote $ Fn (Map Tag V) (-> respo.schema/Component) (:generics V) (:features :io :state)
+          :tests $ [] $ %{} 'TestEntry
+            :name |binds-states-op-and-renders-via-value-inspector-hook
+            :code $ quote $ let
+                sandbox $ make-hook-sandbox
+                d! $ .dispatcher sandbox
+                section-el $ comp-section
+                  >> (.states sandbox) 0
+                  , "|a list:" $ [] 1 2
+                root-comp $ with-memo-frame $ fn ()
+                  comp-container $ {} $ :states (.states sandbox)
+                captured $ ref $ assert-type ([]) (List schema/Op)
+                hetero-states $ data-states
+                  bind-states-op ({}) schema/make-states-op
+                  , false
+                hetero-inspector $ use-value-inspector hetero-states $ [] 1 2
+              assert= :div $ :name section-el
+              assert= :comp-container $ :name root-comp
+              .toggle!
+                .with-level
+                  use-value-inspector
+                    >> (.states sandbox) 0
+                    [] 1 2
+                  , 1
+                , d!
+              assert= 1 $ .dispatch-count sandbox
+              assert= true $ .folded? $ .with-level
+                use-value-inspector
+                  >> (.states sandbox) 0
+                  [] 1 2
+                , 1
+              .toggle! hetero-inspector $ fn (op)
+                fn-type $ Fn schema/Op (-> Unit) (:features :io :state)
+                swap! captured $ fn (xs) (append xs op)
+                , &unit
+              assert= 1 $ count @captured
+            :tags $ #{} :hooks :unit
         'comp-section $ %{} 'CodeEntry
           :code $ quote $ defn comp-section (states hint value)
-            div
-              {} $ :style style-section
-              span $ {} (:inner-text hint) (:style widget/style-hint)
+            let
+                inspector $ .with-level (use-value-inspector states value) 1
               div
-                {} $ :style style-value
-                comp-value states value 1 schema/make-states-op
-          :schema $ quote $ Fn States String Value (-> respo.schema/Element) (:generics Value) (:features :js-ffi :state)
+                {} $ :style style-section
+                span $ {} (:inner-text hint) (:style widget/style-hint)
+                div
+                  {} $ :style style-value
+                  .ui inspector
+          :schema $ quote $ Fn States String Value (-> respo.schema/Element) (:generics Value) (:features :io :state)
         'data-table $ %{} 'CodeEntry
           :code $ quote $ def data-table
             [] (DemoEntry :label "|a nil:" :value None)
@@ -98,14 +137,16 @@
       :ns $ %{} 'NsEntry $ :code
         quote $ ns respo-value.comp.container $ :require
           respo.util.format :refer $ hsl
-          respo-value.comp.value :refer $ comp-value
+          respo-value.comp.value :refer $ use-value-inspector
           respo-value.schema :as schema
           respo.comp.space :refer $ space-x
           respo.comp.inspect :refer $ comp-inspect
-          respo.core :refer $ defcomp <> div span keyed-> keyed-element >>
+          respo.core :refer $ defcomp <> div span keyed-> keyed-element >> data-states
           respo-value.style.layout :as layout
           respo-value.style.widget :as widget
           respo.schema :refer $ States StateValue
+          respo.hooks :refer $ bind-states-op make-hook-sandbox
+          respo.memo :refer $ with-memo-frame
     'respo-value.comp.value $ %{} 'FileEntry
       :defs $ {}
         'InspectedValue $ %{} 'CodeEntry
@@ -120,7 +161,45 @@
         'StatesOpBuilder $ %{} 'CodeEntry
           :doc "|Callback constructing the application's :dispatch-op value for a :states update (cursor, next-state)."
           :code $ quote $ deftype StatesOpBuilder
-            Fn (List StateValue) (Map Tag StateValue) (-> *dispatch-op)
+            Fn (List StateValue) (Map Tag StateValue) (-> *dispatch-op) (:features :state)
+        'ValueInspectorOps $ %{} 'CodeEntry
+          :doc "|Polymorphic value inspector hook operations for configuring default expansion depth and reading or toggling root fold state."
+          :code $ quote $ deftrait ValueInspectorOps
+            .with-level $ Fn Self Number $ -> Self
+            .level $ Fn Self $ -> Number
+            .folded? $ Fn Self $ -> Bool
+            .toggle! $ Fn Self
+              Fn *dispatch-op (-> Unit) (:features :io :state)
+              -> Unit
+              :features :io :state
+          :schema $ quote Trait
+        'ValueInspectorPlugin $ %{} 'CodeEntry
+          :doc "|Stateful RespoPlugin handle returned by `use-value-inspector` and `use-value-inspector-at`, exposing `.ui`, `.with-level`, `.level`, `.folded?`, and `.toggle!` without manual `StatesOpBuilder` threading."
+          :code $ quote $ defstruct ValueInspectorPlugin (:impls RespoPlugin ValueInspectorOps) (:states respo.schema/States) (:inspected InspectedValue) (:level Number)
+          :schema $ quote StructDef
+        'ValueInspectorPlugin-RespoPlugin $ %{} 'CodeEntry
+          :code $ quote $ defimpl ValueInspectorPlugin RespoPlugin
+            .ui $ fn (self)
+              comp-value-inspector (:states self) (:inspected self) (:level self)
+          :schema $ quote Impl
+        'ValueInspectorPlugin-ValueInspectorOps $ %{} 'CodeEntry
+          :code $ quote $ defimpl ValueInspectorPlugin ValueInspectorOps
+            .with-level $ fn (self level) (.assoc self :level level)
+            .level $ fn (self) (:level self)
+            .folded? $ fn (self)
+              let
+                  state $ read-state-data $ :states self
+                read-folded state $ < (:level self) 1
+            .toggle! $ fn (self d!)
+              let
+                  states $ :states self
+                  cursor $ read-cursor states
+                  state $ read-state-data states
+                  folded? $ read-folded state $ < (:level self) 1
+                  make-op $ inspector-states-op-builder states
+                d! $ make-op cursor $ .assoc state :folded? (not folded?)
+                , &unit
+          :schema $ quote Impl
         'comp-bool $ %{} 'CodeEntry
           :code $ quote $ defn comp-bool (x)
             <> (str x)
@@ -193,6 +272,32 @@
                   render-inspected-fields states xs level make-states-op
           :schema $ quote $ Fn States (Map StateValue InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
           :tags $ #{} :internal
+        'comp-inspected-value $ %{} 'CodeEntry
+          :doc "|Render an inspected value Element at `level` while deriving `*dispatch-op` state updates automatically from `states` via `respo.hooks/build-states-op`."
+          :code $ quote $ defn comp-inspected-value (states v level)
+            let
+                inspector-states $ ensure-inspector-cursor states
+              comp-value inspector-states v level $ inspector-states-op-builder inspector-states
+          :schema $ quote $ Fn States T Number (-> respo.schema/Element) (:generics T) (:features :state)
+          :tests $ [] $ %{} 'TestEntry (:name |renders-and-dispatches-in-hook-sandbox)
+            :code $ quote $ let
+                sandbox $ make-hook-sandbox
+                d! $ .dispatcher sandbox
+                item-states $ >> (.states sandbox) :items
+                folded-el $ comp-inspected-value item-states ([] 10 20) 0
+                expanded-el $ comp-inspected-value item-states ([] 10 20) 1
+                inspector $ use-value-inspector item-states $ [] 10 20
+              assert= 1 $ count $ :children folded-el
+              assert= 2 $ count $ :children expanded-el
+              assert= true $ .folded? inspector
+              .toggle! inspector d!
+              assert= 1 $ .dispatch-count sandbox
+              assert= 2 $ count $ :children
+                comp-inspected-value
+                  >> (.states sandbox) :items
+                  [] 10 20
+                  , 0
+            :tags $ #{} :hooks :unit
         'comp-list $ %{} 'CodeEntry
           :code $ quote $ defn comp-list (states x level make-states-op)
             let
@@ -296,6 +401,12 @@
           :code $ quote $ defn comp-value (states x level make-states-op)
             render-inspected states (inspect-value x) level make-states-op
           :schema $ quote $ Fn States T Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+        'comp-value-inspector $ %{} 'CodeEntry
+          :doc "|Internal component backing `ValueInspectorPlugin` `.ui`."
+          :code $ quote $ defcomp comp-value-inspector (states inspected level)
+            render-inspected states inspected level $ inspector-states-op-builder states
+          :schema $ quote $ Fn States InspectedValue Number (-> respo.schema/Component) (:features :state)
+          :tags $ #{} :internal
         'comp-vector $ %{} 'CodeEntry
           :code $ quote $ defn comp-vector (states x level make-states-op)
             let
@@ -314,6 +425,24 @@
                   <> (str |[]) widget/only-text
                   render-children states x level make-states-op
           :schema $ quote $ Fn States (List T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+        'data-cursor->coord-keys $ %{} 'CodeEntry
+          :doc "|Bridge a heterogeneous data-states cursor (List StateValue) to respo.hooks/build-states-op while preserving raw map keys."
+          :code $ quote $ defn data-cursor->coord-keys (cursor)
+            unsafe-coerce cursor $ List respo.schema/CoordKey
+          :schema $ quote $ Fn (List StateValue)
+            -> $ List respo.schema/CoordKey
+            :features :erased-cache
+            :open :decode
+          :tags $ #{} :internal
+        'ensure-inspector-cursor $ %{} 'CodeEntry
+          :doc "|Default missing root :cursor to an empty list for hook-based value inspection while preserving malformed-cursor checks."
+          :code $ quote $ defn ensure-inspector-cursor (states)
+            match (get states :cursor)
+              (:some _) states
+              (:none)
+                &map:assoc states :cursor $ []
+          :schema $ quote $ Fn States (-> States)
+          :tags $ #{} :internal
         'enum-header-of $ %{} 'CodeEntry
           :doc "|Extract nominal Enum type and variant label from to-lispy-string output."
           :code $ quote $ defn enum-header-of (lispy)
@@ -416,6 +545,15 @@
                   do (assert= "|Option :none" header)
                     assert= 0 $ .len payload
                 _ $ raise "|expected :enum for Option :none"
+        'inspector-states-op-builder $ %{} 'CodeEntry
+          :doc "|Derive a `StatesOpBuilder` callback from `states` via `respo.hooks/build-states-op` while supporting heterogeneous `data-states` cursors."
+          :code $ quote $ defn inspector-states-op-builder (states)
+            let
+                carrier $ &map:dissoc states :cursor
+              fn (cursor next-state)
+                build-states-op carrier (data-cursor->coord-keys cursor) next-state
+          :schema $ quote $ Fn States (-> StatesOpBuilder) (:features :state)
+          :tags $ #{} :internal
         'read-cursor $ %{} 'CodeEntry
           :doc "|Narrow a Respo component-state cursor at the framework boundary."
           :code $ quote $ defn read-cursor (states)
@@ -579,6 +717,68 @@
               d! $ make-states-op cursor $ .assoc state :folded? (not folded?)
               , &unit
           :schema $ quote $ Fn (Map Tag widget/StyleValue) (List StateValue) (Map Tag StateValue) Bool StatesOpBuilder (-> respo.schema/DomProps)
+        'use-value-inspector $ %{} 'CodeEntry
+          :doc "|Create a `ValueInspectorPlugin` hook at `states` (defaulting `level` to `0`) implementing `respo.hooks/RespoPlugin` (`.ui`) and `ValueInspectorOps` (`.with-level`, `.level`, `.folded?`, `.toggle!`)."
+          :code $ quote $ defn use-value-inspector (states v) (use-value-inspector-at states v 0)
+          :schema $ quote $ Fn States T (-> ValueInspectorPlugin) (:generics T)
+          :tests $ [] $ %{} 'TestEntry (:name |plugin-polymorphism-and-sandbox-toggle)
+            :code $ quote $ let
+                sandbox $ make-hook-sandbox
+                d! $ .dispatcher sandbox
+                render-plugin $ fn (p)
+                  fn-type $ Fn P (-> respo.schema/Component) (:generics P)
+                    :where $ P RespoPlugin
+                    :features :io :state
+                  .ui p
+                child-count-of $ fn (comp)
+                  fn-type $ Fn respo.schema/Component $ -> Number
+                  match (:tree comp)
+                    (:some tree)
+                      match tree
+                        (:element el)
+                          count $ :children el
+                        (:component _) 0
+                    (:none) 0
+                root-inspector $ use-value-inspector (.states sandbox) ([] 1 2)
+                left $ use-value-inspector
+                  >> (.states sandbox) :left
+                  [] 10 20 30
+                right $ use-value-inspector
+                  >> (.states sandbox) :right
+                  [] 10 20 30
+                expanded $ .with-level left 1
+                direct-at $ use-value-inspector-at
+                  >> (.states sandbox) :at
+                  [] 10 20
+                  , 2
+              assert= true $ .folded? root-inspector
+              assert= 0 $ .level left
+              assert= true $ .folded? left
+              assert= 1 $ child-count-of $ render-plugin left
+              assert= 1 $ .level expanded
+              assert= false $ .folded? expanded
+              assert= 2 $ child-count-of $ render-plugin expanded
+              assert= 2 $ .level direct-at
+              assert= false $ .folded? direct-at
+              .toggle! left d!
+              assert= 1 $ .dispatch-count sandbox
+              let
+                  left-next $ use-value-inspector
+                    >> (.states sandbox) :left
+                    [] 10 20 30
+                  right-next $ use-value-inspector
+                    >> (.states sandbox) :right
+                    [] 10 20 30
+                assert= false $ .folded? left-next
+                assert= 2 $ child-count-of $ render-plugin left-next
+                assert= true $ .folded? right-next
+                assert= 1 $ child-count-of $ render-plugin right-next
+            :tags $ #{} :hooks :unit
+        'use-value-inspector-at $ %{} 'CodeEntry
+          :doc "|Create a `ValueInspectorPlugin` hook at `states` with explicit initial expansion `level`."
+          :code $ quote $ defn use-value-inspector-at (states v level)
+            ValueInspectorPlugin :states (ensure-inspector-cursor states) :inspected (inspect-value v) :level level
+          :schema $ quote $ Fn States T Number (-> ValueInspectorPlugin) (:generics T)
       :ns $ %{} 'NsEntry $ :code
         quote $ ns respo-value.comp.value $ :require
           respo.util.format :refer $ hsl
@@ -588,6 +788,7 @@
           respo.comp.space :refer $ space-x
           respo.schema :refer $ States StateValue
           respo.memo :refer $ data-key
+          respo.hooks :refer $ RespoPlugin build-states-op make-hook-sandbox
     'respo-value.config $ %{} 'FileEntry
       :defs $ {}
         'dev? $ %{} 'CodeEntry

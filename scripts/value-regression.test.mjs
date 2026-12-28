@@ -1,9 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as clt from '../js-out/calcit.core.mjs';
-import { comp_value, comp_list, comp_vector, comp_set, comp_map, render_fields, read_cursor, read_folded, read_state_data } from '../js-out/respo-value.comp.value.mjs';
+import { $callMethod } from '../js-out/$runtime.mjs';
+import {
+  comp_value,
+  comp_inspected_value,
+  use_value_inspector,
+  use_value_inspector_at,
+  comp_list,
+  comp_vector,
+  comp_set,
+  comp_map,
+  render_fields,
+  read_cursor,
+  read_folded,
+  read_state_data,
+} from '../js-out/respo-value.comp.value.mjs';
 import { comp_container, read_states } from '../js-out/respo-value.comp.container.mjs';
 import { make_states_op } from '../js-out/respo-value.schema.mjs';
+import { updater } from '../js-out/respo-value.updater.mjs';
+import { _$gt$gt, data_states } from '../js-out/respo.core.mjs';
+import { bind_states_op } from '../js-out/respo.hooks.mjs';
 import { make_string } from '../js-out/respo.render.html.mjs';
 import { with_memo_frame, component_cache_size, reset_component_caches_$x_ } from '../js-out/respo.memo.mjs';
 
@@ -176,4 +193,42 @@ test('nominal Struct (Element) and Enum values render with type/variant identity
   structClick(null, op => { structOp = op; });
   assert.equal(structOp.tag, 'states');
   assert.equal(read_folded(structOp.fields[1], false), true);
+});
+
+test('comp-inspected-value and ValueInspectorPlugin derive states-op polymorphically from bound states', () => {
+  const rootBound = bind_states_op(map(t.cursor, list('poly')), make_states_op);
+  const boundStates = data_states(rootBound, false);
+
+  // 3-arg comp-inspected-value renders and dispatches without manual state-op argument
+  const el = with_memo_frame(() => comp_inspected_value(boundStates, list(10, 20), 1));
+  assert.match(with_memo_frame(() => make_string(el)), /10/);
+  const click = clt.option_$o_unwrap(clt.get(el.event, t.click));
+  let captured;
+  click(null, op => { captured = op; });
+  assert.equal(captured.tag, 'states');
+  assert.deepEqual(clt.listToArray(captured.fields[0]), ['poly', false]);
+  assert.equal(read_folded(captured.fields[1], false), true);
+
+  // ValueInspectorPlugin hook (.ui, .with-level, .level, .folded?, .toggle!, use-value-inspector-at)
+  let store = map(t.states, map());
+  const d = op => { store = updater(store, op); };
+  const branchStates = () => _$gt$gt(bind_states_op(read_states(store), make_states_op), 'inspector');
+
+  const plugin0 = use_value_inspector(branchStates(), list(10, 20));
+  assert.equal($callMethod(plugin0, 'level'), 0);
+  assert.equal($callMethod(plugin0, 'folded?'), true);
+  assert.match(with_memo_frame(() => make_string($callMethod(plugin0, 'ui'))), /\[\]~2/);
+
+  const plugin1 = $callMethod(plugin0, 'with-level', 1);
+  assert.equal($callMethod(plugin1, 'level'), 1);
+  assert.equal($callMethod(plugin1, 'folded?'), false);
+  assert.match(with_memo_frame(() => make_string($callMethod(plugin1, 'ui'))), /20/);
+
+  const pluginAt = use_value_inspector_at(branchStates(), map(t.example, list(7, 8)), 2);
+  assert.match(with_memo_frame(() => make_string($callMethod(pluginAt, 'ui'))), /example/);
+
+  $callMethod(plugin0, 'toggle!', d);
+  const pluginAfter = use_value_inspector(branchStates(), list(10, 20));
+  assert.equal($callMethod(pluginAfter, 'folded?'), false);
+  assert.match(with_memo_frame(() => make_string($callMethod(pluginAfter, 'ui'))), /10/);
 });
