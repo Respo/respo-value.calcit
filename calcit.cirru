@@ -405,7 +405,7 @@
           :doc "|Internal component backing `ValueInspectorPlugin` `.ui`."
           :code $ quote $ defcomp comp-value-inspector (states inspected level)
             render-inspected states inspected level $ inspector-states-op-builder states
-          :schema $ quote $ Fn States InspectedValue Number (-> respo.schema/Component) (:features :state)
+          :schema $ quote $ Fn States InspectedValue Number (-> respo.schema/Component) (:features :io :state)
           :tags $ #{} :internal
         'comp-vector $ %{} 'CodeEntry
           :code $ quote $ defn comp-vector (states x level make-states-op)
