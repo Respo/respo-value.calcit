@@ -226,7 +226,7 @@
                     toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
                     <> header widget/only-text
                     render-inspected-children states payload level make-states-op
-          :schema $ quote $ Fn States String (List InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
+          :schema $ quote $ Fn States String (List InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :io :js-ffi :state)
         'comp-function $ %{} 'CodeEntry
           :code $ quote $ defn comp-function ()
             <> |fn $ &merge widget/literal $ {}
@@ -250,7 +250,7 @@
                   toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
                   <> prefix widget/only-text
                   render-inspected-children states xs level make-states-op
-          :schema $ quote $ Fn States String (List InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
+          :schema $ quote $ Fn States String (List InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :io :js-ffi :state)
           :tags $ #{} :internal
         'comp-inspected-map $ %{} 'CodeEntry
           :doc "|Render an inspected map with fold/unfold toggling and heterogeneous keys."
@@ -270,7 +270,7 @@
                   toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
                   <> |{} widget/only-text
                   render-inspected-fields states xs level make-states-op
-          :schema $ quote $ Fn States (Map StateValue InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (Map StateValue InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :io :js-ffi :state)
           :tags $ #{} :internal
         'comp-inspected-value $ %{} 'CodeEntry
           :doc "|Render an inspected value Element at `level` while deriving `*dispatch-op` state updates automatically from `states` via `respo.hooks/build-states-op`."
@@ -278,7 +278,7 @@
             let
                 inspector-states $ ensure-inspector-cursor states
               comp-value inspector-states v level $ inspector-states-op-builder inspector-states
-          :schema $ quote $ Fn States T Number (-> respo.schema/Element) (:generics T) (:features :state)
+          :schema $ quote $ Fn States T Number (-> respo.schema/Element) (:generics T) (:features :io :state)
           :tests $ [] $ %{} 'TestEntry (:name |renders-and-dispatches-in-hook-sandbox)
             :code $ quote $ let
                 sandbox $ make-hook-sandbox
@@ -315,7 +315,7 @@
                   toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
                   <> (str |[]) widget/only-text
                   render-children states x level make-states-op
-          :schema $ quote $ Fn States (List T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (List T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :io :js-ffi :state)
         'comp-map $ %{} 'CodeEntry
           :code $ quote $ defn comp-map (states x level make-states-op)
             let
@@ -333,7 +333,7 @@
                   toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
                   <> |{} widget/only-text
                   render-fields states x level make-states-op
-          :schema $ quote $ Fn States (Map K V) Number StatesOpBuilder (-> respo.schema/Element) (:generics K V) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (Map K V) Number StatesOpBuilder (-> respo.schema/Element) (:generics K V) (:features :io :js-ffi :state)
         'comp-nil $ %{} 'CodeEntry
           :code $ quote $ defn comp-nil ()
             <> |nil $ &merge widget/literal $ {}
@@ -361,7 +361,7 @@
                   toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
                   <> (str |#{}) widget/only-text
                   render-children states (.to-list x) level make-states-op
-          :schema $ quote $ Fn States (Set T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (Set T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :io :js-ffi :state)
         'comp-string $ %{} 'CodeEntry
           :code $ quote $ defn comp-string (x)
             span
@@ -371,7 +371,7 @@
                   :background-color $ hsl 30 100 97
               <> "|\"" $ {} $ :color (hsl 0 0 40 0.2)
               <> x
-          :schema $ quote $ Fn String (-> respo.schema/Element)
+          :schema $ quote $ Fn String (-> respo.schema/Element) (:features :io)
         'comp-struct $ %{} 'CodeEntry
           :doc "|Render a nominal Struct value with its type name and expandable fields."
           :code $ quote $ defn comp-struct (states name-tag fields level make-states-op)
@@ -391,7 +391,7 @@
                   toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
                   <> (str label |{}) widget/only-text
                   render-inspected-fields states fields level make-states-op
-          :schema $ quote $ Fn States Tag (Map Tag InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
+          :schema $ quote $ Fn States Tag (Map Tag InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :io :js-ffi :state)
         'comp-tag $ %{} 'CodeEntry
           :code $ quote $ defn comp-tag (x)
             <> (str x)
@@ -400,7 +400,7 @@
         'comp-value $ %{} 'CodeEntry
           :code $ quote $ defn comp-value (states x level make-states-op)
             render-inspected states (inspect-value x) level make-states-op
-          :schema $ quote $ Fn States T Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+          :schema $ quote $ Fn States T Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :io :js-ffi :state)
         'comp-value-inspector $ %{} 'CodeEntry
           :doc "|Internal component backing `ValueInspectorPlugin` `.ui`."
           :code $ quote $ defcomp comp-value-inspector (states inspected level)
@@ -424,7 +424,7 @@
                   toggle-props (&merge widget/structure layout/row) cursor state folded? make-states-op
                   <> (str |[]) widget/only-text
                   render-children states x level make-states-op
-          :schema $ quote $ Fn States (List T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (List T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :io :js-ffi :state)
         'data-cursor->coord-keys $ %{} 'CodeEntry
           :doc "|Bridge a heterogeneous data-states cursor (List StateValue) to respo.hooks/build-states-op while preserving raw map keys."
           :code $ quote $ defn data-cursor->coord-keys (cursor)
@@ -641,7 +641,7 @@
               {} $ :style $ &merge widget/style-children layout/column
               map-indexed xs $ fn (index child)
                 keyed-element index $ comp-value (>> states index) child (dec level) make-states-op
-          :schema $ quote $ Fn States (List T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (List T) Number StatesOpBuilder (-> respo.schema/Element) (:generics T) (:features :io :js-ffi :state)
         'render-fields $ %{} 'CodeEntry
           :code $ quote $ defn render-fields (states xs level make-states-op)
             keyed->
@@ -654,7 +654,7 @@
                     comp-value states field-key 0 make-states-op
                     space-x 2
                     comp-value (data-states states field-key) field-value (dec level) make-states-op
-          :schema $ quote $ Fn States (Map K V) Number StatesOpBuilder (-> respo.schema/Element) (:generics K V) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (Map K V) Number StatesOpBuilder (-> respo.schema/Element) (:generics K V) (:features :io :js-ffi :state)
         'render-inspected $ %{} 'CodeEntry
           :doc "|Render an InspectedValue tree with fold/unfold state."
           :code $ quote $ defn render-inspected (states inspected level make-states-op)
@@ -673,7 +673,7 @@
               (:unknown text)
                 div $ {} (:style widget/style-unknown)
                   :inner-text $ str-spaced |unknown text
-          :schema $ quote $ Fn States InspectedValue Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
+          :schema $ quote $ Fn States InspectedValue Number StatesOpBuilder (-> respo.schema/Element) (:features :io :js-ffi :state)
           :tags $ #{} :internal
         'render-inspected-children $ %{} 'CodeEntry
           :doc "|Render inspected child elements with indexed cursor states."
@@ -682,7 +682,7 @@
               {} $ :style $ &merge widget/style-children layout/column
               map-indexed xs $ fn (index child)
                 keyed-element index $ render-inspected (>> states index) child (dec level) make-states-op
-          :schema $ quote $ Fn States (List InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (List InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:features :io :js-ffi :state)
           :tags $ #{} :internal
         'render-inspected-fields $ %{} 'CodeEntry
           :doc "|Render inspected map or struct fields while preserving raw field keys."
@@ -697,7 +697,7 @@
                     comp-value states field-key 0 make-states-op
                     space-x 2
                     render-inspected (data-states states field-key) field-value (dec level) make-states-op
-          :schema $ quote $ Fn States (Map K InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:generics K) (:features :js-ffi :state)
+          :schema $ quote $ Fn States (Map K InspectedValue) Number StatesOpBuilder (-> respo.schema/Element) (:generics K) (:features :io :js-ffi :state)
           :tags $ #{} :internal
         'style-folded $ %{} 'CodeEntry
           :code $ quote $ def style-folded
